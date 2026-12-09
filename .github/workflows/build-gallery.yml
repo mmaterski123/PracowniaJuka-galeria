@@ -1,0 +1,50 @@
+# Po każdej zmianie zdjęć buduje miniatury i manifest.json i publikuje galerię na GitHub Pages.
+name: Zbuduj galerię
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "wzory/**"
+      - "produkty/**"
+      - "opisy.json"
+      - "scripts/**"
+      - ".github/workflows/build-gallery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (z historią, do sortowania produktów po dacie)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - run: python scripts/build_gallery.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
